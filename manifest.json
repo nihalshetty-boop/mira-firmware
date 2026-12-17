@@ -1,7 +1,7 @@
 {
   "$schema": "https://terbium.app/schemas/manifest/v1.json",
   "manifest_version": 1,
-  "updated_at": "2026-09-28T16:15:54Z",
+  "updated_at": "2026-12-17T22:16:59Z",
   "project": {
     "id": "carthing-macthing",
     "name": "Car Thing clock",
@@ -23,8 +23,9 @@
       "description": "Image builds from GitHub Actions.",
       "stability": "stable",
       "default": true,
-      "latest": "image-11.1",
+      "latest": "image-12.1",
       "releases": [
+        "image-12.1",
         "image-11.1",
         "image-10.1",
         "image-9.1",
@@ -139,6 +140,21 @@
         "url": "https://github.com/nihalshetty-boop/mira-firmware/releases/download/image-11.1/mira_firmware_v1.1.0.zip",
         "size": 334646639,
         "sha256": "ffc76904ac6a8bbfbb168f0ac2920d9d1ab4dcb80ba360e527d7dbdeb58e94a0"
+      }
+    },
+    "image-12.1": {
+      "version": "image-12.1",
+      "channel": "stable",
+      "released_at": "2026-12-17T22:16:59Z",
+      "summary": "MacThing page, no Spotify daemon.",
+      "changelog": "Built from 27d5641179c32aebe447ba102da727f7eaf8669f.",
+      "changelog_url": "https://github.com/nihalshetty-boop/mira-firmware/releases/tag/image-12.1",
+      "yanked": null,
+      "deprecated": false,
+      "download": {
+        "url": "https://github.com/nihalshetty-boop/mira-firmware/releases/download/image-12.1/mira_firmware_v1.1.0.zip",
+        "size": 336273261,
+        "sha256": "a0e349c9e5c649f2e2552050a36f91011a82759f37e0d7d5480dd61bbc30500c"
       }
     }
   }
