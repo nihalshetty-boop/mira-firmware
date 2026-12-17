@@ -8,16 +8,22 @@
 #
 # Backlight raw scale is inverted (1 brightest, 254 dim (w flicker), 0 and 255 off)
 #
-# The MacThing page asks for a night level over 127.0.0.1:4750 (/dim and /full). That writes
-# /tmp/carthing-level, which this loop honors whether the Mac still has a shell or not.
+# The MacThing page asks for a backlight level over 127.0.0.1:4750:
+#   /full            restore auto-brightness (or backlight.conf)
+#   /dim             daytime idle screensaver level
+#   /lowest          lowest flicker-free backlight (post-10pm dim mode)
+#   /off             turn backlight LEDs completely off (post-10pm off mode / sleep)
+#   /level/-2..2     5-notch manual brightness (-2 dimmest .. 0 auto .. 2 brightest)
 
 exec 2>&1
 sv check weston > /dev/null || exit 1
 
 CONF=/var/local/etc/backlight.conf
 LEVEL=/tmp/carthing-level
+POWER=/sys/class/aml_bl/power
 PORT=4750
 DIM=200
+LOWEST=244
 ALS=""
 LISTEN=""
 
@@ -31,6 +37,10 @@ bl_node() {
 write_raw() {
   node=$(bl_node) || return 0
   echo "$1" > "$node" 2>/dev/null
+}
+
+set_power() {
+  [ -e "$POWER" ] && echo "$1" > "$POWER" 2>/dev/null
 }
 
 stop_als() {
@@ -60,6 +70,17 @@ write_slider() {
   write_raw "$raw"
 }
 
+write_notch() {
+  case "$1" in
+    -2) write_raw 232 ;;
+    -1) write_raw 190 ;;
+    1)  write_raw 85 ;;
+    2)  write_raw 10 ;;
+    *)  return 1 ;;
+  esac
+  return 0
+}
+
 listen() {
   command -v nc >/dev/null 2>&1 || { echo "auto_brightness: no nc; night level only via $LEVEL"; return; }
   # Drop anyone who isn't the page on this device. The USB gadget shares a network.
@@ -69,8 +90,15 @@ listen() {
     req=$(printf 'HTTP/1.0 204 No Content\r\nContent-Length: 0\r\nConnection: close\r\n\r\n' | nc -l -p "$PORT" 2>/dev/null) || req=""
     [ -n "$req" ] || { sleep 1; continue; }
     case "$req" in
-      *'/dim'*) echo dim > "$LEVEL" ;;
-      *'/full'*) echo full > "$LEVEL" ;;
+      *'/lowest'*)  echo lowest > "$LEVEL" ;;
+      *'/off'*)     echo off > "$LEVEL" ;;
+      *'/dim'*)     echo dim > "$LEVEL" ;;
+      *'/level/-2'*) echo level:-2 > "$LEVEL" ;;
+      *'/level/-1'*) echo level:-1 > "$LEVEL" ;;
+      *'/level/0'*)  echo full > "$LEVEL" ;;
+      *'/level/1'*)  echo level:1 > "$LEVEL" ;;
+      *'/level/2'*)  echo level:2 > "$LEVEL" ;;
+      *'/full'*)    echo full > "$LEVEL" ;;
     esac
   done
 }
@@ -90,14 +118,36 @@ while :; do
   AUTO=1 BRIGHTNESS=8
   [ -r "$CONF" ] && . "$CONF" 2>/dev/null
   read -r want < "$LEVEL" 2>/dev/null || want=full
-  if [ "$want" = dim ]; then
-    stop_als
-    write_raw "$DIM"
-  elif [ "$AUTO" = "0" ]; then
-    stop_als
-    write_slider "$BRIGHTNESS"
-  else
-    start_als
-  fi
+  case "$want" in
+    off)
+      stop_als
+      write_raw 0
+      set_power 0
+      ;;
+    lowest)
+      set_power 1
+      stop_als
+      write_raw "$LOWEST"
+      ;;
+    dim)
+      set_power 1
+      stop_als
+      write_raw "$DIM"
+      ;;
+    level:*)
+      set_power 1
+      stop_als
+      write_notch "${want#level:}" || start_als
+      ;;
+    *)
+      set_power 1
+      if [ "$AUTO" = "0" ]; then
+        stop_als
+        write_slider "$BRIGHTNESS"
+      else
+        start_als
+      fi
+      ;;
+  esac
   sleep 1
 done
